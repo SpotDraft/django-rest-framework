@@ -281,6 +281,57 @@ class TestMetadata:
         list_serializer = ExampleListSerializer(child=child_serializer)
         assert options.get_serializer_info(list_serializer) == options.get_serializer_info(child_serializer)
 
+    def test_dict_field_with_serializer_child_shows_nested_structure(self):
+        """
+        DictField with a Serializer as child should show nested structure
+        similar to how nested Serializer fields work. This is useful for
+        representing currency objects, phone numbers, etc.
+        """
+        class CurrencySerializer(serializers.Serializer):
+            type = serializers.CharField(max_length=3, help_text='Currency code (e.g., USD, EUR)')
+            value = serializers.DecimalField(max_digits=10, decimal_places=2, help_text='Amount in the specified currency')
+
+        class PhoneSerializer(serializers.Serializer):
+            code = serializers.CharField(max_length=5, help_text='Country code')
+            number = serializers.CharField(max_length=15, help_text='Phone number')
+
+        class ExampleSerializer(serializers.Serializer):
+            deal_amount = serializers.DictField(
+                child=CurrencySerializer(),
+                help_text='Deal amounts by currency'
+            )
+            customer_phone = serializers.DictField(
+                child=PhoneSerializer(),
+                help_text='Customer phone numbers by type'
+            )
+
+        class ExampleView(views.APIView):
+            """Example view with complex nested structures."""
+            def post(self, request):
+                pass
+
+            def get_serializer(self):
+                return ExampleSerializer()
+
+        view = ExampleView.as_view()
+        response = view(request=request)
+        
+        # Check that deal_amount has nested structure
+        deal_amount_info = response.data['actions']['POST']['deal_amount']
+        assert deal_amount_info['type'] == 'nested object'
+        assert 'children' in deal_amount_info
+        assert 'type' in deal_amount_info['children']
+        assert 'value' in deal_amount_info['children']
+        assert deal_amount_info['children']['type']['type'] == 'string'
+        assert deal_amount_info['children']['value']['type'] == 'decimal'
+        
+        # Check that customer_phone has nested structure
+        customer_phone_info = response.data['actions']['POST']['customer_phone']
+        assert customer_phone_info['type'] == 'nested object'
+        assert 'children' in customer_phone_info
+        assert 'code' in customer_phone_info['children']
+        assert 'number' in customer_phone_info['children']
+
 
 class TestSimpleMetadataFieldInfo(TestCase):
     def test_null_boolean_field_info_type(self):

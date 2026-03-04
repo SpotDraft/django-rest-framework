@@ -133,7 +133,15 @@ class SimpleMetadata(BaseMetadata):
                 field_info[attr] = force_text(value, strings_only=True)
 
         if getattr(field, 'child', None):
-            field_info['child'] = self.get_field_info(field.child)
+            # If the child is a Serializer (has fields), treat it as a nested object
+            # This handles cases like DictField(child=SomeSerializer()) where we want
+            # to show the structure of the serializer fields (e.g., currency objects,
+            # phone numbers with country codes, etc.)
+            child = field.child
+            if isinstance(child, serializers.Serializer):
+                field_info['children'] = self.get_serializer_info(child)
+            else:
+                field_info['child'] = self.get_field_info(child)
         elif getattr(field, 'fields', None):
             field_info['children'] = self.get_serializer_info(field)
 
